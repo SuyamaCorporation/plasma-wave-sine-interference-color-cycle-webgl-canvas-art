@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>プラズマ波 サイン干渉 Canvas アート</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+    canvas { display: block; }
+
+    .panel {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(5, 0, 15, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid rgba(168, 85, 247, 0.25);
+      z-index: 10;
+    }
+
+    .slider-track {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(168, 85, 247, 0.3);
+      outline: none;
+      accent-color: #a855f7;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #a855f7;
+      cursor: pointer;
+      box-shadow: 0 0 6px rgba(168,85,247,0.8);
+    }
+    input[type=range]:hover::-webkit-slider-thumb {
+      background: #c084fc;
+      box-shadow: 0 0 10px rgba(192,132,252,0.9);
+    }
+
+    .value-badge {
+      display: inline-block;
+      min-width: 2.8rem;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .preset-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .preset-btn:hover { transform: scale(1.2); border-color: rgba(255,255,255,0.6); }
+    .preset-btn.active { border-color: #fff; transform: scale(1.15); }
+
+    .fps-badge {
+      position: fixed;
+      top: 8px;
+      right: 10px;
+      background: rgba(0,0,0,0.5);
+      color: rgba(168,85,247,0.8);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .info-overlay {
+      position: fixed;
+      top: 8px;
+      left: 10px;
+      background: rgba(0,0,0,0.5);
+      color: rgba(200,180,255,0.7);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      pointer-events: none;
+      z-index: 20;
+    }
+  </style>
+</head>
+<body class="bg-black">
+  <canvas id="canvas" aria-label="プラズマ波サイン干渉アニメーションキャンバス"></canvas>
+  <div class="fps-badge" id="fpsBadge" aria-hidden="true">60 fps</div>
+  <div class="info-overlay" id="infoOverlay" aria-hidden="true">Plasma Wave</div>
+
+  <div class="panel p-3 pb-4" role="region" aria-label="プラズマ波コントロールパネル">
+    <div class="max-w-5xl mx-auto">
+      <h1 class="text-purple-300 font-bold text-sm mb-2 text-center tracking-widest uppercase select-none">
+        Plasma Wave — Sine Interference Art
+      </h1>
+
+      <!-- Presets row -->
+      <div class="flex items-center gap-3 mb-3 justify-center flex-wrap" role="group" aria-label="カラープリセット">
+        <span class="text-xs text-gray-500 font-semibold">プリセット:</span>
+        <button class="preset-btn active" id="preset0"
+                style="background: linear-gradient(135deg,#f0abfc,#818cf8)"
+                aria-label="プリセット: パープル" data-preset="0"></button>
+        <button class="preset-btn" id="preset1"
+                style="background: linear-gradient(135deg,#fb923c,#f43f5e)"
+                aria-label="プリセット: 炎" data-preset="1"></button>
+        <button class="preset-btn" id="preset2"
+                style="background: linear-gradient(135deg,#4ade80,#06b6d4)"
+                aria-label="プリセット: 海" data-preset="2"></button>
+        <button class="preset-btn" id="preset3"
+                style="background: linear-gradient(135deg,#fde047,#f97316)"
+                aria-label="プリセット: ゴールド" data-preset="3"></button>
+        <button class="preset-btn" id="preset4"
+                style="background: linear-gradient(135deg,#ffffff,#64748b)"
+                aria-label="プリセット: モノクロ" data-preset="4"></button>
+      </div>
+
+      <!-- Sliders grid -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="freq1">
+            X 周波数 <span id="freq1Val" class="value-badge text-purple-300">5.0</span>
+          </label>
+          <input id="freq1" type="range" min="1" max="20" step="0.5" value="5"
+                 aria-label="X方向のサイン波周波数">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="freq2">
+            Y 周波数 <span id="freq2Val" class="value-badge text-purple-300">4.0</span>
+          </label>
+          <input id="freq2" type="range" min="1" max="20" step="0.5" value="4"
+                 aria-label="Y方向のサイン波周波数">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="freq3">
+            斜め周波数 <span id="freq3Val" class="value-badge text-purple-300">3.0</span>
+          </label>
+          <input id="freq3" type="range" min="1" max="20" step="0.5" value="3"
+                 aria-label="斜め方向のサイン波周波数">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="freq4">
+            円形周波数 <span id="freq4Val" class="value-badge text-purple-300">0.08</span>
+          </label>
+          <input id="freq4" type="range" min="0.01" max="0.3" step="0.01" value="0.08"
+                 aria-label="円形波の周波数">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="amp">
+            振幅 <span id="ampVal" class="value-badge text-purple-300">1.0</span>
+          </label>
+          <input id="amp" type="range" min="0.1" max="3" step="0.1" value="1"
+                 aria-label="波の振幅">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="colorSpeed">
+            色速度 <span id="colorSpeedVal" class="value-badge text-purple-300">1.0</span>
+          </label>
+          <input id="colorSpeed" type="range" min="0" max="8" step="0.1" value="1"
+                 aria-label="HSLカラーサイクル速度">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="animSpeed">
+            波速度 <span id="animSpeedVal" class="value-badge text-purple-300">1.0</span>
+          </label>
+          <input id="animSpeed" type="range" min="0.1" max="5" step="0.1" value="1"
+                 aria-label="波アニメーション速度">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="resolution">
+            解像度 <span id="resolutionVal" class="value-badge text-purple-300">3</span>
+          </label>
+          <input id="resolution" type="range" min="1" max="10" step="1" value="3"
+                 aria-label="ピクセルサイズ（大きいほど粗く高速）">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="saturation">
+            彩度 <span id="saturationVal" class="value-badge text-purple-300">90%</span>
+          </label>
+          <input id="saturation" type="range" min="10" max="100" step="1" value="90"
+                 aria-label="HSL彩度">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="hueOffset">
+            色相オフセット <span id="hueOffsetVal" class="value-badge text-purple-300">0°</span>
+          </label>
+          <input id="hueOffset" type="range" min="0" max="360" step="1" value="0"
+                 aria-label="HSL色相オフセット">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="lightRange">
+            明度幅 <span id="lightRangeVal" class="value-badge text-purple-300">30</span>
+          </label>
+          <input id="lightRange" type="range" min="5" max="50" step="1" value="30"
+                 aria-label="明度の変化幅">
+        </div>
+        <div class="slider-track">
+          <label class="text-xs text-gray-400 font-semibold flex justify-between" for="waveCount">
+            波数 <span id="waveCountVal" class="value-badge text-purple-300">4</span>
+          </label>
+          <input id="waveCount" type="range" min="2" max="6" step="1" value="4"
+                 aria-label="重ね合わせる波の数">
+        </div>
+      </div>
+
+      <!-- Button row -->
+      <div class="flex justify-center gap-3 flex-wrap">
+        <button id="pauseBtn"
+          class="px-5 py-1.5 bg-purple-800 hover:bg-purple-700 active:bg-purple-900 text-white rounded-full text-xs font-bold transition select-none"
+          aria-label="アニメーションを一時停止または再開">⏸ 一時停止</button>
+        <button id="screenshotBtn"
+          class="px-5 py-1.5 bg-indigo-800 hover:bg-indigo-700 active:bg-indigo-900 text-white rounded-full text-xs font-bold transition select-none"
+          aria-label="現在のフレームをPNG画像として保存">📸 保存</button>
+        <button id="resetBtn"
+          class="px-5 py-1.5 bg-gray-700 hover:bg-gray-600 active:bg-gray-800 text-white rounded-full text-xs font-bold transition select-none"
+          aria-label="すべてのパラメータをデフォルトに戻す">↺ リセット</button>
+        <button id="randomBtn"
+          class="px-5 py-1.5 bg-pink-800 hover:bg-pink-700 active:bg-pink-900 text-white rounded-full text-xs font-bold transition select-none"
+          aria-label="パラメータをランダムに設定">🎲 ランダム</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ─── Canvas setup ───────────────────────────────────────────────────────────
+    const canvas = document.getElementById('canvas');
+    const ctx    = canvas.getContext('2d');
+
+    let running = true;
+    let time    = 0;
+
+    // Panel height estimate for canvas sizing
+    const PANEL_H = 230;
+
+    // ─── Parameters ─────────────────────────────────────────────────────────────
+    const DEFAULTS = {
+      freq1: 5, freq2: 4, freq3: 3, freq4: 0.08,
+      amp: 1, colorSpeed: 1, animSpeed: 1,
+      resolution: 3, saturation: 90, hueOffset: 0,
+      lightRange: 30, waveCount: 4
+    };
+
+    const params = Object.assign({}, DEFAULTS);
+
+    // Load from localStorage
+    try {
+      const saved = localStorage.getItem('plasma-wave-v2');
+      if (saved) Object.assign(params, JSON.parse(saved));
+    } catch(e) {}
+
+    function saveParams() {
+      try { localStorage.setItem('plasma-wave-v2', JSON.stringify(params)); } catch(e) {}
+    }
+
+    // ─── Preset definitions ──────────────────────────────────────────────────────
+    const PRESETS = [
+      { freq1:5,  freq2:4,  freq3:3,  freq4:0.08, amp:1,   colorSpeed:1,   hueOffset:0,   saturation:90,  lightRange:30, waveCount:4 },
+      { freq1:7,  freq2:5,  freq3:6,  freq4:0.12, amp:1.5, colorSpeed:2,   hueOffset:20,  saturation:100, lightRange:35, waveCount:4 },
+      { freq1:3,  freq2:8,  freq3:4,  freq4:0.06, amp:1.2, colorSpeed:0.5, hueOffset:160, saturation:85,  lightRange:25, waveCount:5 },
+      { freq1:10, freq2:10, freq3:8,  freq4:0.15, amp:0.8, colorSpeed:3,   hueOffset:50,  saturation:95,  lightRange:40, waveCount:6 },
+      { freq1:6,  freq2:6,  freq3:6,  freq4:0.1,  amp:1,   colorSpeed:0.3, hueOffset:0,   saturation:10,  lightRange:45, waveCount:4 },
+    ];
+
+    // ─── Resize ──────────────────────────────────────────────────────────────────
+    function resize() {
+      canvas.width  = window.innerWidth;
+      canvas.height = Math.max(100, window.innerHeight - PANEL_H);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ─── HSL → RGB ───────────────────────────────────────────────────────────────
+    function hue2rgb(p, q, t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1/6) return p + (q - p) * 6 * t;
+      if (t < 1/2) return q;
+      if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+      return p;
+    }
+    function hslToRgb255(h, s, l) {
+      h = ((h % 360) + 360) % 360;
+      const hn = h / 360, sn = s / 100, ln = l / 100;
+      if (sn === 0) {
+        const v = Math.round(ln * 255);
+        return [v, v, v];
+      }
+      const q = ln < 0.5 ? ln * (1 + sn) : ln + sn - ln * sn;
+      const p = 2 * ln - q;
+      return [
+        Math.round(hue2rgb(p, q, hn + 1/3) * 255),
+        Math.round(hue2rgb(p, q, hn      ) * 255),
+        Math.round(hue2rgb(p, q, hn - 1/3) * 255),
+      ];
+    }
+
+    // ─── Plasma drawing ──────────────────────────────────────────────────────────
+    // Reusable offscreen canvas
+    let offscreen   = document.createElement('canvas');
+    let offCtx      = offscreen.getContext('2d');
+
+    function drawPlasma() {
+      const W = canvas.width;
+      const H = canvas.height;
+      const res  = Math.max(1, params.resolution);
+      const cols = Math.ceil(W / res);
+      const rows = Math.ceil(H / res);
+
+      // Reallocate offscreen only when size changes
+      if (offscreen.width !== cols || offscreen.height !== rows) {
+        offscreen.width  = cols;
+        offscreen.height = rows;
+        offCtx = offscreen.getContext('2d');
+      }
+
+      const imageData = offCtx.createImageData(cols, rows);
+      const data      = imageData.data;
+
+      const f1  = params.freq1 * 0.05;
+      const f2  = params.freq2 * 0.05;
+      const f3  = params.freq3 * 0.05;
+      const f4  = params.freq4;
+      const amp = params.amp;
+      const t   = time;
+      const wc  = params.waveCount;
+      const hueOff   = params.hueOffset;
+      const sat      = params.saturation;
+      const lRange   = params.lightRange;
+      const colorSpd = params.colorSpeed;
+      const cx = cols / 2, cy = rows / 2;
+
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          // Normalized coords
+          const nx = col / cols;
+          const ny = row / rows;
+          const px = col - cx, py = row - cy;
+
+          // Wave components
+          const v1 = Math.sin(nx * f1 * cols + t);
+          const v2 = Math.sin(ny * f2 * rows + t * 0.73);
+          const v3 = Math.sin((nx * cols + ny * rows) * f3 + t * 1.27);
+          const v4 = Math.sin(Math.sqrt(px * px + py * py) * f4 + t * 0.9);
+          const v5 = wc >= 5 ? Math.sin(nx * f2 * cols - ny * f1 * rows + t * 0.6) : 0;
+          const v6 = wc >= 6 ? Math.sin(Math.sqrt(px * px * 0.5 + py * py * 2) * f4 * 0.7 + t * 1.1) : 0;
+
+          const count = Math.min(wc, 6);
+          const v = (v1 + v2 + (count >= 3 ? v3 : 0) + (count >= 4 ? v4 : 0) + v5 + v6) * amp / count;
+
+          const hue  = (v * 180 + 180 + hueOff + t * colorSpd * 30) % 360;
+          const lum  = 45 + v * lRange;
+
+          const [r, g, b] = hslToRgb255(hue, sat, lum);
+          const idx = (row * cols + col) * 4;
+          data[idx    ] = r;
+          data[idx + 1] = g;
+          data[idx + 2] = b;
+          data[idx + 3] = 255;
+        }
+      }
+
+      offCtx.putImageData(imageData, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(offscreen, 0, 0, W, H);
+    }
+
+    // ─── FPS counter ─────────────────────────────────────────────────────────────
+    let fpsFrames = 0, fpsLast = performance.now();
+    const fpsBadge = document.getElementById('fpsBadge');
+    function updateFPS() {
+      fpsFrames++;
+      const now = performance.now();
+      if (now - fpsLast >= 1000) {
+        fpsBadge.textContent = fpsFrames + ' fps';
+        fpsFrames = 0;
+        fpsLast = now;
+      }
+    }
+
+    // ─── Render loop ─────────────────────────────────────────────────────────────
+    function loop() {
+      if (!running) return;
+      time += 0.016 * params.animSpeed;
+      drawPlasma();
+      updateFPS();
+      requestAnimationFrame(loop);
+    }
+
+    // ─── Slider binding ──────────────────────────────────────────────────────────
+    function bindSlider(id, key, fmt) {
+      const el  = document.getElementById(id);
+      const val = document.getElementById(id + 'Val');
+      if (!el || !val) return;
+      el.value       = params[key];
+      val.textContent = fmt ? fmt(params[key]) : params[key];
+      el.addEventListener('input', () => {
+        params[key]    = parseFloat(el.value);
+        val.textContent = fmt ? fmt(params[key]) : el.value;
+        saveParams();
+      });
+    }
+
+    bindSlider('freq1',     'freq1',      v => v.toFixed(1));
+    bindSlider('freq2',     'freq2',      v => v.toFixed(1));
+    bindSlider('freq3',     'freq3',      v => v.toFixed(1));
+    bindSlider('freq4',     'freq4',      v => v.toFixed(2));
+    bindSlider('amp',       'amp',        v => v.toFixed(1));
+    bindSlider('colorSpeed','colorSpeed', v => v.toFixed(1));
+    bindSlider('animSpeed', 'animSpeed',  v => v.toFixed(1));
+    bindSlider('resolution','resolution', v => Math.round(v));
+    bindSlider('saturation','saturation', v => Math.round(v) + '%');
+    bindSlider('hueOffset', 'hueOffset',  v => Math.round(v) + '°');
+    bindSlider('lightRange','lightRange', v => Math.round(v));
+    bindSlider('waveCount', 'waveCount',  v => Math.round(v));
+
+    // Sync all sliders from params object
+    function syncAllSliders() {
+      ['freq1','freq2','freq3','freq4','amp','colorSpeed','animSpeed',
+       'resolution','saturation','hueOffset','lightRange','waveCount'].forEach(key => {
+        const el  = document.getElementById(key);
+        const val = document.getElementById(key + 'Val');
+        if (!el || !val) return;
+        el.value = params[key];
+        el.dispatchEvent(new Event('input'));
+      });
+    }
+
+    // ─── Preset buttons ──────────────────────────────────────────────────────────
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.preset);
+        Object.assign(params, PRESETS[idx]);
+        document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        syncAllSliders();
+        saveParams();
+      });
+    });
+
+    // ─── Control buttons ─────────────────────────────────────────────────────────
+    document.getElementById('pauseBtn').addEventListener('click', () => {
+      running = !running;
+      const btn = document.getElementById('pauseBtn');
+      btn.textContent = running ? '⏸ 一時停止' : '▶ 再開';
+      if (running) requestAnimationFrame(loop);
+    });
+
+    document.getElementById('screenshotBtn').addEventListener('click', () => {
+      // Temporarily draw to full canvas for capture
+      const link    = document.createElement('a');
+      link.download = 'plasma-wave-' + Date.now() + '.png';
+      link.href     = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      Object.assign(params, DEFAULTS);
+      document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('active'));
+      document.getElementById('preset0').classList.add('active');
+      syncAllSliders();
+      saveParams();
+    });
+
+    document.getElementById('randomBtn').addEventListener('click', () => {
+      params.freq1      = Math.round((Math.random() * 18 + 1) * 2) / 2;
+      params.freq2      = Math.round((Math.random() * 18 + 1) * 2) / 2;
+      params.freq3      = Math.round((Math.random() * 18 + 1) * 2) / 2;
+      params.freq4      = Math.round(Math.random() * 0.28 * 100) / 100 + 0.01;
+      params.amp        = Math.round((Math.random() * 2.8 + 0.2) * 10) / 10;
+      params.colorSpeed = Math.round((Math.random() * 7.9 + 0.1) * 10) / 10;
+      params.animSpeed  = Math.round((Math.random() * 4.8 + 0.2) * 10) / 10;
+      params.hueOffset  = Math.round(Math.random() * 360);
+      params.saturation = Math.round(Math.random() * 70 + 30);
+      params.lightRange = Math.round(Math.random() * 45 + 5);
+      params.waveCount  = Math.round(Math.random() * 4 + 2);
+      document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('active'));
+      syncAllSliders();
+      saveParams();
+    });
+
+    // ─── Keyboard shortcuts ──────────────────────────────────────────────────────
+    document.addEventListener('keydown', e => {
+      if (e.key === ' ') {
+        e.preventDefault();
+        document.getElementById('pauseBtn').click();
+      } else if (e.key === 's' || e.key === 'S') {
+        document.getElementById('screenshotBtn').click();
+      } else if (e.key === 'r' || e.key === 'R') {
+        document.getElementById('randomBtn').click();
+      }
+    });
+
+    // ─── Info overlay ────────────────────────────────────────────────────────────
+    const infoEl = document.getElementById('infoOverlay');
+    setInterval(() => {
+      infoEl.textContent = `Plasma Wave  |  res:${params.resolution}  |  waves:${params.waveCount}  |  [Space]=pause  [S]=save  [R]=random`;
+    }, 2000);
+
+    // ─── Start ───────────────────────────────────────────────────────────────────
+    syncAllSliders();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
